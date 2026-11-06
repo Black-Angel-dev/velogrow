@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="VeloGrow — B2B agricultural supply chain platform with escrow-protected milestone contracts. Trade safely, get paid reliably." />
+    <meta name="theme-color" content="#10b981" />
+    <link rel="canonical" href="https://velogrow.netlify.app/" />
+
+    <!-- Open Graph / Facebook / WhatsApp / LinkedIn -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://velogrow.netlify.app/" />
+    <meta property="og:title" content="VeloGrow — Escrow-Protected Agricultural Trade" />
+    <meta property="og:description" content="B2B agricultural supply chain platform with escrow-protected milestone contracts. Trade safely, get paid reliably." />
+    <meta property="og:image" content="https://velogrow.netlify.app/og-image.png" />
+    <meta property="og:site_name" content="VeloGrow" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="VeloGrow — Escrow-Protected Agricultural Trade" />
+    <meta name="twitter:description" content="B2B agricultural supply chain platform with escrow-protected milestone contracts. Trade safely, get paid reliably." />
+    <meta name="twitter:image" content="https://velogrow.netlify.app/og-image.png" />
+
+    <title>VeloGrow — Escrow-Protected Agricultural Trade</title>
+      <script>
+      // Apply the saved/default app size before first paint (see src/lib/scale.ts).
+      (function () {
+        try {
+          var s = localStorage.getItem('vg-scale'), w = window.innerWidth;
+          var z = s === '67' || s === '80' || s === '100' ? Number(s) / 100 : w >= 1024 ? 0.67 : w >= 768 ? 0.8 : 1;
+          if (!(window.CSS && CSS.supports && CSS.supports('zoom', '1'))) z = 1;
+          document.documentElement.style.setProperty('--app-zoom', String(z));
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
