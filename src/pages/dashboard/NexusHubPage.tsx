@@ -448,8 +448,8 @@ function ListingCard({ listing, index, onOpen, onEdit, currentUserId, currentUse
           <p className={`mt-1.5 flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold ${expiringSoon ? 'bg-gold-500/15 text-gold-700 dark:text-gold-400' : 'bg-surface-2 text-text-muted'}`}>
             {listing.listing_term === 'short' ? <Hourglass size={10} /> : <InfinityIcon size={10} />}
             {listing.listing_term === 'short'
-              ? (daysLeft !== null && daysLeft <= 0 ? 'Expires today' : `Short-term · ${daysLeft ?? 21}d left`)
-              : 'Long-term · stays up until claimed'}
+              ? (daysLeft !== null && daysLeft <= 0 ? 'Expires today' : `Perishable · ${daysLeft ?? listing.listing_days ?? 21}d left`)
+              : 'Long-lasting · stays until sold'}
           </p>
         )}
 
@@ -786,6 +786,7 @@ function ListingDetailModal({ listing, onClose }: { listing: Listing; onClose: (
                 {reviews.map((r) => (
                   <div key={r.id} className="rounded-xl border border-border p-3">
                     <StarRating value={r.rating} size={12} />
+                    <p className="mt-1 text-[11px] text-text-subtle">by <ReviewerName id={r.reviewer_id} /></p>
                     {r.comment && <p className="mt-1 text-xs text-text-muted">{r.comment}</p>}
                   </div>
                 ))}
@@ -1283,6 +1284,8 @@ function PostModal({ defaultMode, onClose, editing }: { defaultMode: 'selling' |
 
   // How long a selling listing stays up: short-term is removed after 3 weeks if unclaimed; long-term stays until claimed
   const [term, setTerm] = useState<'short' | 'long'>(editing?.listing_term ?? 'short');
+  // Perishable listings expire after this many days if nobody claims them (7, 14, 21 or 30).
+  const [listingDays, setListingDays] = useState<number>(editing?.listing_days ?? 21);
 
   // Editing: load this listing's packages so they can be changed
   useEffect(() => {
@@ -1380,7 +1383,7 @@ function PostModal({ defaultMode, onClose, editing }: { defaultMode: 'selling' |
             requirements: requirements || null, farm_name: farmName.trim() || null, origin_location: originLocation.trim() || null,
             harvest_date: harvestDate || null, batch_code: batchCode.trim() || null,
             min_order_qty: minOrderQty ? parseFloat(minOrderQty) : null, group_unit_price: groupPrice ? parseFloat(groupPrice) : null,
-            seo_tags: seoTags, listing_term: term,
+            seo_tags: seoTags, listing_term: term, listing_days: listingDays,
           };
           let { error: updateError } = await supabase.from('listings').update(editFields).eq('id', editing.id);
           if (updateError && /listing_term/i.test(updateError.message)) {
@@ -1422,6 +1425,7 @@ function PostModal({ defaultMode, onClose, editing }: { defaultMode: 'selling' |
             group_unit_price: groupPrice ? parseFloat(groupPrice) : null,
             seo_tags: seoTags,
             listing_term: term,
+            listing_days: listingDays,
             status: 'active' as const,
           };
         let { data: listing, error: insertError } = await supabase.from('listings').insert(newFields).select().single();
@@ -1538,11 +1542,11 @@ function PostModal({ defaultMode, onClose, editing }: { defaultMode: 'selling' |
 
             {mode === 'selling' && (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-text-muted">How long should this listing stay up?</label>
+                <label className="mb-1.5 block text-xs font-semibold text-text-muted">What kind of produce is this?</label>
                 <div className="grid grid-cols-2 gap-2">
                   {([
-                    { key: 'short' as const, icon: Hourglass, title: 'Short-term', desc: 'Removed automatically after 3 weeks if nobody claims it. You get a reminder first and can renew.' },
-                    { key: 'long' as const, icon: InfinityIcon, title: 'Long-term', desc: 'Stays up until it is claimed and you have finished with it. You can edit it any time.' },
+                    { key: 'short' as const, icon: Hourglass, title: 'Perishable', desc: 'Tomatoes, leafy vegetables, fresh fruit, fish. It expires after the days you choose if nobody claims it. You get a reminder 3 days before.' },
+                    { key: 'long' as const, icon: InfinityIcon, title: 'Long-lasting', desc: 'Rice, beans, garri, maize, cocoa, sesame. It stays up until it is claimed or sold out. You can edit it any time.' },
                   ]).map((o) => (
                     <button
                       key={o.key}
@@ -1556,6 +1560,25 @@ function PostModal({ defaultMode, onClose, editing }: { defaultMode: 'selling' |
                     </button>
                   ))}
                 </div>
+                {term === 'short' && (
+                  <div className="mt-3">
+                    <label className="mb-1.5 block text-xs font-semibold text-text-muted">Let it expire after</label>
+                    <div className="flex flex-wrap gap-2">
+                      {[7, 14, 21, 30].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => setListingDays(d)}
+                          aria-pressed={listingDays === d}
+                          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${listingDays === d ? 'border-primary-500/60 bg-primary-500/10 text-primary-700 dark:text-primary-400' : 'border-border text-text-muted hover:bg-surface-2'}`}
+                        >
+                          {d} days
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-text-subtle">If nobody claims it by then, the listing is removed. You can renew it from its card.</p>
+                  </div>
+                )}
               </div>
             )}
 
@@ -2156,4 +2179,13 @@ function QuoteStatusBadge({ status }: { status: DemandQuote['status'] }) {
       <Icon size={12} /> {label}
     </span>
   );
+}
+// Shows the username of whoever wrote a review (profiles are readable by signed-in users).
+function ReviewerName({ id }: { id: string }) {
+  const [name, setName] = useState('');
+  useEffect(() => {
+    supabase.from('profiles').select('username').eq('id', id).maybeSingle()
+      .then(({ data }) => setName(data?.username || 'A buyer'));
+  }, [id]);
+  return <span className="font-semibold text-text-muted">{name || '…'}</span>;
 }

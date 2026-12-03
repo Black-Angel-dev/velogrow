@@ -24,6 +24,21 @@ const json = (body: unknown, status = 200) =>
   Status is never guessed: if a call to Paystack times out we keep 'processing' and say so, because the transfer may
   already exist on Paystack's side. Only a request that provably never reached Paystack is released back to 'approved'.
 */
+// Turns Paystack's raw refusal into a sentence an admin can act on.
+function paystackRefusal(what: string, message?: string | null): string {
+  const m = (message || "").trim();
+  if (/resolve|account number|bank code|could not resolve|invalid account/i.test(m)) {
+    return `Paystack could not match ${what} to a real bank account. Check the account number and bank with the seller (Paystack said: ${m}).`;
+  }
+  if (/insufficient|balance/i.test(m)) {
+    return `Paystack refused the payout: the VeloGrow Paystack balance is too low (Paystack said: ${m}).`;
+  }
+  if (/not (enabled|allowed|activated)|disabled|switched off/i.test(m)) {
+    return `Paystack has transfers switched off for this account (Paystack said: ${m}).`;
+  }
+  return `Paystack refused ${what}: ${m || "no reason given"}.`;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: corsHeaders });
 
@@ -143,7 +158,10 @@ Deno.serve(async (req: Request) => {
         body: JSON.stringify({ type: "nuban", name: payout.account_name, account_number: payout.account_number, bank_code: payout.bank_code, currency: "NGN" }),
       });
       const recipientData = await recipientRes.json();
-      if (!recipientData.status) return await releaseAndFail(recipientData.message || "Could not create transfer recipient");
+      if (!recipientData.status) {
+        console.error("Paystack refused the recipient:", JSON.stringify(recipientData));
+        return await releaseAndFail(paystackRefusal("this seller's account", recipientData.message), 400);
+      }
       recipientCode = recipientData.data.recipient_code as string;
     } catch {
       return await releaseAndFail("Could not reach Paystack to set up the recipient. Nothing was sent — try again.", 504);
@@ -178,7 +196,8 @@ Deno.serve(async (req: Request) => {
       }
       // Rejected up front (balance too low, transfers not enabled, bad recipient…): nothing was sent.
       await admin.from("payout_requests").update({ transfer_recipient_code: recipientCode }).eq("id", payoutRequestId);
-      return await releaseAndFail(msg);
+      console.error("Paystack refused the transfer:", JSON.stringify(transferData));
+      return await releaseAndFail(paystackRefusal("this transfer", msg), 400);
     }
 
     const transferStatus = String(transferData.data?.status ?? "");
@@ -191,7 +210,7 @@ Deno.serve(async (req: Request) => {
     }
     if (transferStatus === "failed" || transferStatus === "reversed") {
       await admin.rpc("settle_payout_transfer", { p_reference: reference, p_outcome: transferStatus, p_reason: null, p_transfer_code: transferCode });
-      return json({ paid: false, state: "failed", error: "Paystack reported the transfer failed. The money is back in the seller's balance." }, 502);
+      return json({ paid: false, state: "failed", error: "Paystack reported the transfer failed. The money is back in the seller's balance." }, 400);
     }
     if (transferStatus === "otp") {
       await admin.from("payout_requests").update({ transfer_failure_reason: "Needs OTP confirmation in the Paystack dashboard to complete" }).eq("id", payoutRequestId);

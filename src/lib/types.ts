@@ -67,6 +67,7 @@ export interface Review {
 
 export interface Listing {
   id: string;
+  listing_days?: number | null;
   seller_id: string;
   title: string;
   commodity_type: string;

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { supabase } from '@/lib/supabase';
 import { functionErrorMessage } from '@/lib/fnError';
+import { UserGuideCard } from '@/components/help/UserGuideCard';
 import { useAuth } from '@/context/AuthContext';
 import type { CreditScoreEvent } from '@/lib/types';
 import { User, Lock, Bell, Wallet, Scale, Building2, Phone, Mail, Check, Loader2, Award, TrendingUp, TrendingDown, Shield, AlertCircle, MessageSquare, Megaphone, Camera, Sparkles, RefreshCw , Monitor } from 'lucide-react';
@@ -749,6 +750,7 @@ function PlanTab() {
 function LegalTab() {
   return (
     <div className="max-w-2xl space-y-6">
+      <UserGuideCard />
       <div className="rounded-2xl border border-border/70 bg-surface/85 backdrop-blur-xl shadow-card transition-all duration-300 hover:shadow-elevated hover:border-primary-500/40 p-6">
         <div className="flex items-center gap-2">
           <Scale size={20} className="text-primary-500" />

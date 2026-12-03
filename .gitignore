@@ -1,4 +1,16 @@
 # Local Netlify folder
 .netlify
-.env
 node_modules/
+dist
+.env
+.env.local
+.DS_Store
+*.log
+.supabase
+.env
+.env.local
+node_modules/
+dist/
+.netlify/
+supabase/.temp/
+.vscode/
